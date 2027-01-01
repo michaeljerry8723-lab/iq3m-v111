@@ -7,8 +7,8 @@ crons = ["* * * * *"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "pocket-price-action"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_name = "pocket-price-action-db"
+database_id = "5b4bff14-eb95-4738-a28a-a67172036012"
 
 [vars]
 WATCHLIST = "EUR/USD,GBP/USD,USD/JPY,AUD/USD"
