@@ -1,0 +1,16 @@
+name = "pocket-price-action-scanner"
+main = "src/index.ts"
+compatibility_date = "2025-01-15"
+
+[triggers]
+crons = ["* * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pocket-price-action"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[vars]
+WATCHLIST = "EUR/USD,GBP/USD,USD/JPY,AUD/USD"
+MIN_SIGNAL_SCORE = "4"
+SHADOW_MODE = "true"
