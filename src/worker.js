@@ -52,6 +52,7 @@ async function scan(env,chatId){
  await settle(env);const summary={checked,candidates,stale,errors};await putState(env,"last_scan",summary);if(chatId)await send(env,chatId,"Manual scan complete. New candles checked: "+checked+"; CALL/PUT candidates: "+candidates+"; stale pairs: "+stale+"; data issues: "+errors.length+".");return summary;
 }
 async function command(env,chatId,text){
+ await putState(env,"subscriber_chat_id",String(chatId));
  const sub=String(text).trim().split(" ").filter(Boolean)[1]||"help";
  if(sub==="pause"){await pause(env,true);return send(env,chatId,"Price-action scanner paused.");}
  if(sub==="resume"){await pause(env,false);return send(env,chatId,"Price-action scanner resumed.");}
