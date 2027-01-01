@@ -1,7 +1,7 @@
 
 const json=(x,s)=>new Response(JSON.stringify(x),{status:s||200,headers:{"content-type":"application/json"}});
 const validPair=s=>typeof s==="string"&&s.length===7&&s[3]==="/"&&/^[A-Z]{6}$/.test(s.slice(0,3)+s.slice(4));
-async function gw(env,path,init){const base=String(env.FOREX_GATEWAY_URL||"").replace(/\/$/,"");if(!base||!env.PRICE_ACTION_GATEWAY_SECRET)throw new Error("Forex gateway not configured");const headers=Object.assign({Authorization:"Bearer "+env.PRICE_ACTION_GATEWAY_SECRET},init&&init.headers||{});const r=await fetch(base+path,Object.assign({},init||{},{headers}));const d=await r.json().catch(()=>null);if(!r.ok||!d||d.ok===false)throw new Error(d&&d.error||"Gateway HTTP "+r.status);return d;}
+async function gw(env,path,init){const base=String(env.FOREX_GATEWAY_URL||"").replace(/\/$/,"");if(!base||!env.PRICE_ACTION_GATEWAY_SECRET)throw new Error("Forex gateway not configured");const headers=Object.assign({Authorization:"Bearer "+env.PRICE_ACTION_GATEWAY_SECRET},init&&init.headers||{});const r=await fetch(base+path,Object.assign({},init||{},{headers}));const raw=await r.text().catch(()=> "");let d=null;try{d=raw?JSON.parse(raw):null;}catch{}if(!r.ok||!d||d.ok===false){const detail=d&&d.error?String(d.error):raw.slice(0,700);throw new Error("Gateway "+path+" HTTP "+r.status+" "+(detail||"empty or non-JSON response"));}return d;}
 async function state(env,op,key,value,prefix){return gw(env,"/internal/price-action/state",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({op,key,value,prefix,limit:500})});}
 async function getState(env,key){return (await state(env,"get",key)).value;}
 async function putState(env,key,value){await state(env,"put",key,value);}
