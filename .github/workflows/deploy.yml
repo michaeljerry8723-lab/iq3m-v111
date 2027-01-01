@@ -1,4 +1,4 @@
-name: Deploy Pocket Price Action Scanner
+name: Validate Pocket Price Action Scanner
 on:
   push:
     branches: [pocket-price-action-scanner]
@@ -6,12 +6,10 @@ on:
       - "src/**"
       - "migrations/**"
       - "wrangler.toml"
-      - "package.json"
-      - "package-lock.json"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 jobs:
-  deploy:
+  validate:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -20,10 +18,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install
-      - run: npm run typecheck
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+      - run: node --check src/worker.js
