@@ -61,8 +61,27 @@ async function command(env,chatId,text){
  return send(env,chatId,"Commands: /pa status | /pa scan | /pa pause | /pa resume\nScanner only • 1m candles • 60s expiry study • regular forex • no OTC • no auto-trading.");
 }
 export default {
- async fetch(request,env){const u=new URL(request.url);if(u.pathname==="/health")return json({ok:true,service:"pocket-price-action-scanner",mode:"shadow",expirySeconds:60,storage:"existing TickHub Durable Object"});
-  if((u.pathname==="/internal/run"||u.pathname==="/internal/telegram")&&request.method==="POST"){if(request.headers.get("Authorization")!=="Bearer "+env.PRICE_ACTION_GATEWAY_SECRET)return new Response("Unauthorized",{status:401});if(u.pathname==="/internal/run"){const result=await scan(env);return json({ok:true,result});}const b=await request.json().catch(()=>null);if(!b||b.chatId==null)return json({ok:false,error:"invalid_command"},400);await command(env,String(b.chatId),String(b.text||""));return json({ok:true});}
-  return new Response("Not found",{status:404});},
- async scheduled(_e,env,ctx){ctx.waitUntil(scan(env));}
+ async fetch(request,env){
+  const u=new URL(request.url);
+  if(u.pathname==="/health")return json({ok:true,service:"pocket-price-action-scanner",mode:"shadow",expirySeconds:60,storage:"existing TickHub Durable Object"});
+  if((u.pathname==="/internal/run"||u.pathname==="/internal/telegram")&&request.method==="POST"){
+   if(request.headers.get("Authorization")!=="Bearer "+env.PRICE_ACTION_GATEWAY_SECRET)return new Response("Unauthorized",{status:401});
+   const requestId=crypto.randomUUID();
+   let stage=u.pathname==="/internal/telegram"?"telegram_command":"scheduled_scan";
+   try{
+    if(u.pathname==="/internal/run"){const result=await scan(env);return json({ok:true,result,requestId});}
+    const b=await request.json().catch(()=>null);
+    if(!b||b.chatId==null)return json({ok:false,error:"invalid_command",requestId},400);
+    stage="telegram_command_execution";
+    await command(env,String(b.chatId),String(b.text||""));
+    return json({ok:true,requestId});
+   }catch(e){
+    const detail={ok:false,error:"scanner_runtime_exception",stage,requestId,message:String(e&&e.message||e),stack:String(e&&e.stack||"").slice(0,1800)};
+    console.error("PA_DIAGNOSTIC_EXCEPTION",JSON.stringify(detail));
+    return json(detail,500);
+   }
+  }
+  return new Response("Not found",{status:404});
+ },
+ async scheduled(_e,env,ctx){ctx.waitUntil(scan(env).catch(e=>console.error("PA_SCHEDULED_EXCEPTION",String(e&&e.stack||e))));}
 };
