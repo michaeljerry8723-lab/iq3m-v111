@@ -1,9 +1,6 @@
 name = "pocket-price-action-scanner"
-main = "src/index.ts"
+main = "src/worker.js"
 compatibility_date = "2025-01-15"
-
-[triggers]
-crons = ["* * * * *"]
 
 [[d1_databases]]
 binding = "DB"
@@ -11,6 +8,7 @@ database_name = "pocket-price-action-db"
 database_id = "5b4bff14-eb95-4738-a28a-a67172036012"
 
 [vars]
+FOREX_GATEWAY_URL = "https://forex-daytrader.michaeljerry8723.workers.dev"
 WATCHLIST = "EUR/USD,GBP/USD,USD/JPY,AUD/USD"
 MIN_SIGNAL_SCORE = "4"
 SHADOW_MODE = "true"
