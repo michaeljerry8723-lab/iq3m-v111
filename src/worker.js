@@ -70,7 +70,26 @@ async function command(env,chatId,text){
  if(sub==="pause"){await pause(env,true);return send(env,chatId,"Price-action scanner paused.");}
  if(sub==="resume"){await pause(env,false);return send(env,chatId,"Price-action scanner resumed.");}
  if(sub==="scan"){await send(env,chatId,"Manual scan started.");return scan(env,chatId);}
- if(sub==="status"){const settlement=await settle(env),items=await listState(env,"signal:"),settled=items.map(x=>x.value).filter(x=>x&&x.outcome),pending=items.map(x=>x.value).filter(x=>x&&!x.outcome&&["CALL","PUT"].includes(x.direction)),last=await getState(env,"last_scan");const wins=settled.filter(x=>x.outcome==="WIN").length,losses=settled.filter(x=>x.outcome==="LOSS").length,ties=settled.filter(x=>x.outcome==="TIE").length;const lines=["PRICE-ACTION SCANNER","State: "+((await isPaused(env))?"PAUSED":"RUNNING"),"Signals: "+(settled.length+pending.length)+" | Pending: "+pending.length+" | Settled: "+settled.length,"Wins: "+wins+" | Losses: "+losses+" | Ties: "+ties];if(settlement.latestPending){const p=settlement.latestPending;lines.push("Pending detail: "+p.symbol+" "+p.direction+" @ "+p.candleTime+"; waiting for completed candle from "+p.requiredExitAt+(p.latestAvailableCandle?"; latest available "+p.latestAvailableCandle:""));}if(settlement.errors.length){lines.push("Settlement issues:");for(const e of settlement.errors.slice(0,5))lines.push(String(e).slice(0,160));}if(last){lines.push("Last scan: checked "+(last.checked||0)+", candidates "+(last.candidates||0)+", stale "+(last.stale||0)+", duplicates "+(last.duplicatePairs||0)+", data issues "+((last.errors||[]).length));lines.push("Pair diagnostics:");for(const d of (last.pairDiagnostics||[]).slice(0,7)){const detail=d.reason?" — "+String(d.reason).slice(0,120):d.direction?" — "+d.direction+" (CALL "+(d.callScore||0)+", PUT "+(d.putScore||0)+")":"";lines.push(String(d.symbol||"Unknown")+": "+String(d.status||"unknown")+(d.latestCandle?" @ "+d.latestCandle:"")+detail);}if((last.errors||[]).length){lines.push("Data issue details:");for(const e of last.errors.slice(0,7))lines.push(String(e).slice(0,160));}}else lines.push("No scan recorded yet.");lines.push("Outcomes use a 1m candle-close proxy, not exact broker tick settlement.");return send(env,chatId,lines.join("\n").slice(0,3600));}
+ if(sub==="status"){
+  const settlement=await settle(env),items=await listState(env,"signal:");
+  const records=items.map(x=>({key:x.key,value:x.value})).filter(x=>x.value&&typeof x.value==="object");
+  const candidates=records.filter(x=>["CALL","PUT"].includes(x.value.direction));
+  const noTrade=records.filter(x=>x.value.direction==="NO TRADE");
+  const settled=candidates.filter(x=>x.value.outcome),pending=candidates.filter(x=>!x.value.outcome);
+  const wins=settled.filter(x=>x.value.outcome==="WIN").length,losses=settled.filter(x=>x.value.outcome==="LOSS").length,ties=settled.filter(x=>x.value.outcome==="TIE").length;
+  const last=await getState(env,"last_scan");
+  const latest=records.slice().sort((a,b)=>String(b.key).localeCompare(String(a.key)))[0]?.value;
+  const lines=["PRICE-ACTION SCANNER","State: "+((await isPaused(env))?"PAUSED":"RUNNING"),
+   "Stored analyses: "+records.length+" | CALL/PUT candidates: "+candidates.length+" | NO TRADE: "+noTrade.length,
+   "Pending: "+pending.length+" | Settled: "+settled.length,
+   "Wins: "+wins+" | Losses: "+losses+" | Ties: "+ties];
+  if(latest)lines.push("Latest analysis: "+latest.symbol+" "+latest.direction+" ("+(latest.score??0)+"/5; CALL "+(latest.callScore??0)+", PUT "+(latest.putScore??0)+") @ "+latest.candleTime);
+  if(settlement.latestPending){const p=settlement.latestPending;lines.push("Pending detail: "+p.symbol+" "+p.direction+" @ "+p.candleTime+"; waiting for completed candle from "+p.requiredExitAt+(p.latestAvailableCandle?"; latest available "+p.latestAvailableCandle:""));}
+  if(settlement.errors.length){lines.push("Settlement issues:");for(const e of settlement.errors.slice(0,5))lines.push(String(e).slice(0,160));}
+  if(last){lines.push("Last scan: checked "+(last.checked||0)+", candidates "+(last.candidates||0)+", stale "+(last.stale||0)+", duplicates "+(last.duplicatePairs||0)+", data issues "+((last.errors||[]).length));lines.push("Pair diagnostics:");for(const d of (last.pairDiagnostics||[]).slice(0,7)){const detail=d.reason?" — "+String(d.reason).slice(0,120):d.direction?" — "+d.direction+" (CALL "+(d.callScore||0)+", PUT "+(d.putScore||0)+")":"";lines.push(String(d.symbol||"Unknown")+": "+String(d.status||"unknown")+(d.latestCandle?" @ "+d.latestCandle:"")+detail);}if((last.errors||[]).length){lines.push("Data issue details:");for(const e of last.errors.slice(0,7))lines.push(String(e).slice(0,160));}}else lines.push("No scan recorded yet.");
+  lines.push("Outcomes use a 1m candle-close proxy, not exact broker tick settlement.");
+  return send(env,chatId,lines.join("\n").slice(0,3600));
+ }
  return send(env,chatId,"Commands: /pa status | /pa scan | /pa pause | /pa resume\nScanner only • 1m candles • 60s expiry study • regular forex • no OTC • no auto-trading.");
 }
 export default {
